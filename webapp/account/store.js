@@ -51,6 +51,12 @@ function cachePending() {
   catch { status('Lokal sikkerhedskopi kunne ikke gemmes. Hold siden åben, indtil synkronisering er færdig.'); }
 }
 export const accountStorage = {
+  keys(prefix = '') {
+    try {
+      const keys = preview ? Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)) : [...values.keys()];
+      return keys.filter(key => key?.startsWith(prefix));
+    } catch { return []; }
+  },
   getItem(key) { if (preview) return localStorage.getItem(key); return values.get(key) ?? null; },
   setItem(key, value) {
     if (preview) { localStorage.setItem(key, value); return; }

@@ -1,4 +1,6 @@
 import { bindTutor, taskContext, closeTutor } from '../tutor.js';
+import { startWordSet } from '../word-sets.js';
+import { wordTasks, wordSources } from './word/model.js';
 import { estimatedGradeHTML } from './estimated-grade.js';
 import { bankSessionReward, formatRewardPoints } from './rewards.js';
 import { accountStorage, markCorrect } from '../account/store.js';
@@ -57,12 +59,12 @@ function setup() {
   );
   return `<section class="task-panel"><h2 id="taskHeading" tabindex="-1">Vælg dit sæt</h2><p>Blandet træning giver hints og feedback efter hver opgave. Et prøvesæt viser først løsninger og point efter samlet aflevering.</p><form id="taskSetup">
  <div class="task-settings">
- <label>Tilstand<select name="mode"><option value="training">Blandet træning</option><option value="exam">Prøvesæt</option></select></label>
+ <label>Tilstand<select name="mode"><option value="training">Blandet træning</option><option value="exam">Prøvesæt</option><option value="word">Word-opgaver</option></select></label>
  <label>Ønsket tid i minutter<input name="minutes" type="number" min="3" max="180" value="60" required></label>
  <label>Sværhedsgrad<select name="difficulty"><option value="0">Blandet</option><option value="1">Grundlæggende</option><option value="2">Øvet</option><option value="3">Udfordrende</option></select></label>
  <label>Hjælpemidler<select name="aids"><option value="all">Både med og uden</option><option value="no">Uden hjælpemidler</option><option value="yes">Med hjælpemidler</option></select></label>
  <label>Seed til at genskabe sættet<input name="seed" value="${esc(new Date().toLocaleDateString("da-DK"))}" maxlength="80" required></label>
- <label class="task-check"><input name="timer" type="checkbox"> Vis tidtagning i prøvesæt</label>
+ <label class="task-check" data-standard-setting><input name="timer" type="checkbox"> Vis tidtagning i prøvesæt</label>
  </div>
  <fieldset><legend>Hovedemner</legend><p>Ingen markering betyder alle tilgængelige emner.</p><div class="task-checks">${Object.entries(
    topics,
@@ -72,7 +74,9 @@ function setup() {
        `<label><input type="checkbox" name="topics" value="${id}"> ${esc(title)}</label>`,
    )
    .join("")}</div></fieldset>
- <fieldset><legend>Fordeling af opgaver</legend><div class="task-settings">${[
+ <p data-word-setting hidden>Opgaver fra Word-sæt · ${wordTasks.length} opgaver fra ${wordSources.length} dokumenter. Cirka 50 point pr. time. Ét fælles ur følger den valgte tid. Opgaveteksten læses i Word; appen viser kun kildehenvisning og svarfelter.</p>
+ <p><a class="task-button" href="#wordSets">Mine Word-sæt</a></p>
+ <fieldset data-standard-setting><legend>Fordeling af opgaver</legend><div class="task-settings">${[
    ["short", "Korte", 6],
    ["medium", "Mellemstore", 4],
    ["complex", "Komplekse", 2],
@@ -260,6 +264,11 @@ root.addEventListener("submit", (event) => {
     ),
     timer: f.has("timer"),
   };
+  if (options.mode === 'word') {
+    try { startWordSet(options, f.has('useHistory')); }
+    catch (error) { root.querySelector('#taskSetupMessage').textContent = error.message; }
+    return;
+  }
   const result = composeSet(options, f.has("useHistory") ? state.history : []);
   if (!result.tasks.length) {
     root.querySelector("#taskSetupMessage").textContent =
@@ -270,6 +279,22 @@ root.addEventListener("submit", (event) => {
     ...options,
     minutes: result.minutes,
     requested: result.requested,
+  });
+});
+root.addEventListener('change', event => {
+  if (event.target.name !== 'mode') return;
+  const word = event.target.value === 'word';
+  root.querySelectorAll('[data-standard-setting]').forEach(element => {
+    element.hidden = word;
+    element.querySelectorAll('input').forEach(input => { input.disabled = word; });
+  });
+  root.querySelector('[data-word-setting]').hidden = !word;
+  const minutes = root.querySelector('[name="minutes"]');
+  minutes.min = word ? '6' : '3'; minutes.max = word ? '300' : '180';
+  const available = new Set(wordTasks.map(task => task.topic));
+  root.querySelectorAll('[name="topics"]').forEach(input => {
+    input.closest('label').hidden = word && !available.has(input.value);
+    input.disabled = word && !available.has(input.value);
   });
 });
 root.addEventListener("input", (event) => {

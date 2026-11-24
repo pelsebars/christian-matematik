@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
+import { WORD_PREFIX, isWordNamespace, validWordSet, wordFixedFields } from '../tasks/word/model.js';
+import { awardWordSet } from './word-sets.js';
 import { TERM_NAMESPACE, validTerm } from '../term-exam-model.js';
 import { awardTermExam } from './term-exam.js';
 import { handleTutor } from './tutor.js';
@@ -57,12 +59,28 @@ export function createRouter({ auth, pool, origin }) {
       if (!body || typeof body !== 'object' || Array.isArray(body)) return json({ message: 'Ugyldige fremskridtsdata.' }, 400);
       if (!namespacePattern.test(body.namespace) || !Number.isSafeInteger(body.revision) || body.revision < 0 || !body.value || typeof body.value !== 'object' || Array.isArray(body.value)) return json({ message: 'Ugyldige fremskridtsdata.' }, 400);
       if (body.namespace === TERM_NAMESPACE && !validTerm(body.value)) return json({ message:'Ugyldigt prøveforsøg.' },400);
+      const wordSet = body.namespace.startsWith(WORD_PREFIX);
+      if (wordSet && (!isWordNamespace(body.namespace) || !validWordSet(body.value, body.namespace))) return json({ message:'Ugyldigt Word-sæt.' },400);
       const completions = body.completions ?? [];
       if (!Array.isArray(completions) || completions.length > 500 || completions.some(c => !c || typeof c !== 'object' || !string(c.id, 200) || !string(c.topic, 80) || !string(c.module, 120) || !string(c.label, 200) || !string(c.route, 180) || !/^[a-zA-Z0-9/_-]+$/.test(c.route))) return json({ message: 'Ugyldige opgavedata.' }, 400);
       if (completions.some(c=>c.id.startsWith('term:'))) return json({message:'Prøvepoint beregnes fra besvarelsen.'},400);
+      if (completions.some(c=>c.id.startsWith('word:'))) return json({message:'Word-point beregnes fra besvarelsen.'},400);
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        if (wordSet) {
+          await client.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE',[userId]);
+          const prior = await client.query('SELECT value FROM learning_state WHERE user_id=$1 AND namespace=$2',[userId,body.namespace]);
+          const previous = prior.rows[0]?.value;
+          if (previous) {
+            const fixed = wordFixedFields(previous);
+            const next = Object.fromEntries(Object.keys(fixed).map(key=>[key,body.value[key]]));
+            if (!isDeepStrictEqual(fixed,next)) {
+              await client.query('ROLLBACK');
+              return json({message:'Sættets opgaver og tid er faste. Efter aflevering kan kun pointvurderingen ændres.'},400);
+            }
+          }
+        }
         if(body.namespace === TERM_NAMESPACE) {
           // Use the same account lock as purchases to serialize award corrections.
           await client.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE',[userId]);
@@ -81,6 +99,7 @@ export function createRouter({ auth, pool, origin }) {
         for (const c of completions) await client.query('INSERT INTO learning_completion(user_id,exercise_id,topic,module,label,route,points_awarded) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING', [userId,c.id,c.topic,c.module,c.label,c.route,c.id.startsWith('bank:') ? 0 : 1]);
         if (body.namespace === BANK_NAMESPACE) await awardBankSet(client,userId,bankSessionReward(body.value.session));
         if(body.namespace === TERM_NAMESPACE) await awardTermExam(client,userId,body.value);
+        if(wordSet) await awardWordSet(client,userId,body.value);
         const rewards = await pointBalance(client,userId);
         await client.query('COMMIT');
         return json({ revision: saved.rows[0].revision, rewardPoints: rewards.rewardPoints });

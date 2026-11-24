@@ -12,7 +12,9 @@ export function setTopic(definition) {
   } catch { return 'unallocated'; }
 }
 export async function pointOverview(db, userId) {
-  const { rows } = await db.query(`SELECT topic, COUNT(*)::integer AS solved,
+  const { rows } = await db.query(`SELECT topic, COUNT(DISTINCT CASE
+      WHEN exercise_id LIKE 'word:%' THEN CASE WHEN points_awarded>0 THEN split_part(split_part(exercise_id,':',3),'.',1) END
+      ELSE exercise_id END)::integer AS solved,
     SUM(points_awarded)::double precision AS points FROM learning_completion
     WHERE user_id=$1 GROUP BY topic`, [userId]);
   const totals = new Map(rows.map(row => [row.topic, { ...row }]));

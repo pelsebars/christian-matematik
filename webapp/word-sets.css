@@ -1,0 +1,15 @@
+#wordSetsView { max-width:1100px; margin:auto; }
+#wordSetsView .term-task h2 { flex-direction:column; gap:6px; }
+#wordSetsView .term-task h2 small { font-size:.95rem; line-height:1.6; }
+#wordSetsView .term-part:has(.term-review) { grid-template-columns:minmax(0,1fr) minmax(0,.85fr); }
+#wordSetsView .term-part { grid-template-columns:1fr; }
+#wordPhase { flex-basis:100%; margin:0; font-size:.9rem; }
+#wordSave,.word-source { font-size:.85rem; color:var(--muted,#526578); overflow-wrap:anywhere; }
+.word-solution { border-top:1px solid #dce4eb; margin-top:12px; padding-top:16px; overflow-x:auto; }
+.word-solution img { display:block; max-width:100%; height:auto; margin:12px 0; }
+.word-solution .word-formula-image { width:auto; max-height:5rem; }
+.word-solution math { max-width:100%; }
+.word-history { display:grid; gap:10px; padding-left:20px; }
+.word-history button { cursor:pointer; font:inherit; color:var(--ink,#173c50); background:var(--surface,#fff); border:1px solid #bad1db; border-radius:8px; padding:8px 12px; text-align:left; }
+html:has(#wordSetsView:not([hidden])),body:has(#wordSetsView:not([hidden])) { overflow-x:clip; }
+@media(max-width:700px) { #wordSetsView .term-part:has(.term-review) { grid-template-columns:1fr; } }
