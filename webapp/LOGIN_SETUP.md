@@ -109,6 +109,14 @@ Kebabbilledet er en generisk, overdrevet madillustration genereret med indbygget
 
 > Create a deliberately extravagant photorealistic editorial food photograph for a Danish reward shop, landscape 3:2. A magnificent oversized Turkish döner kebab in freshly baked fluffy Turkish pide bread, piled generously with beautifully charred thinly sliced meat, crisp lettuce, tomato, onion, creamy garlic dressing and vivid red chili sauce. The full kebab is centered on simple takeaway paper with generous margins for shop-card cropping. A copper tray, small tulip-shaped glass of Turkish tea, warm red and gold accents and subtle traditional geometric tilework in the background, glowing late-night kebab-shop lights, theatrical warm food photography, a little over-the-top but appetizing and believable. No people, no text, no logos, no flags, no watermark. This is a generic illustration for a personal kebab reward at Kebabistan on Istedgade, not an actual restaurant photograph.
 
+### Ønskeskyen med valgfrit beløb
+
+Ønskeskyen-voucheren (`onskeskyen`) har `customAmount: true` og ingen fast pris. Eleven vælger et positivt antal hele point i købsdialogen og ser restsaldoen før bekræftelse. Det valgte beløb gemmes som voucherens pris i Mine køb. Belønningen aftales med Jacob. Markering som brugt trækker ikke flere point.
+
+API'et accepterer kun numeriske heltal fra 1 til PostgreSQL-integerens maksimum for dette produkt. Det bruger fortsat katalogprisen for varer med fast pris. Saldo kontrolleres under den eksisterende brugerlås, så samtidige køb ikke kan overtrække kontoen. Genbrug af et købsnummer med samme vare og beløb krediterer ikke et ekstra køb; et andet beløb afvises. Browserens genforsøgsnøgle er afgrænset til konto, vare og beløb. Der kræves ingen databaseændring. Gavekortillustrationen `shop-wishlist.svg` er lokal SVG.
+
+`npm run test:shop` kontrollerer ugyldige beløb, overtræk, samtidige køb, genforsøg, gemt voucherbeløb, indløsning og mobilformularen.
+
 ### Point fra opgavebankens sæt
 
 Trænings- og prøvesæt giver alle automatisk bedømte resultatpoint som butikspoint, inklusive delpoint og tidligere løste opgaver. Et nyt sæt giver point igen. Under træning optjenes point efter Tjek besvarelse; i prøvesæt ved aflevering. Afslutning, genindlæsning, genforsøg på lagring og gentagne API-kald krediterer ikke samme sæt igen. Fritekst og egen vurdering giver ingen butikspoint.

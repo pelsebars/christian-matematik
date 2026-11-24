@@ -21,7 +21,7 @@ test('Shop: atomic spending, idempotency, ownership, account isolation and vouch
   assert.equal((await buy(a,'unknown')).status,400);
   await grant(100,'initial-');
   const id=randomUUID();
-  assert.equal((await buy(a,'military',id,{price:0,rewardPoints:99999,userId:'other'})).status,200);
+  assert.equal((await buy(a,'military',id,{price:0,amount:1,rewardPoints:99999,userId:'other'})).status,200);
   assert.equal((await read(a)).rewardPoints,60);
   assert.deepEqual((await read(a)).pointOverview,[{topic:'equations',solved:100,points:100}]);
   assert.equal((await buy(a,'military',id)).status,200);
@@ -52,5 +52,32 @@ test('Shop: atomic spending, idempotency, ownership, account isolation and vouch
   assert.equal((await read(b)).rewardPoints,0);assert.equal((await read(b)).purchases.length,0);assert.equal((await read(b)).activeSkin,'default');
   assert.equal((await request('/api/shop','PUT',{action:'activate',skinId:'default'},a)).status,200);
   assert.equal((await read(a)).activeSkin,'default');
+  // Custom amounts are validated by the server and spent atomically.
+  const bob=(await (await request('/api/learning','GET',null,b)).json()).user;
+  await f.pool.query(`INSERT INTO learning_completion(user_id,exercise_id,topic,module,label,route) SELECT $1,'wishlist-'||n::text,'equations','1','Testopgave','equations' FROM generate_series(1,100) n`,[bob.id]);
+  for(const amount of [undefined,null,0,-5,1.5,'10',{},2147483648,Number.MAX_SAFE_INTEGER]) {
+   assert.equal((await buy(b,'onskeskyen',randomUUID(),{amount})).status,400);
+  }
+  assert.equal((await read(b)).rewardPoints,100);
+  const customId=randomUUID();
+  assert.equal((await buy(b,'onskeskyen',customId,{amount:35,price:1})).status,200);
+  assert.equal((await read(b)).rewardPoints,65);
+  assert.equal((await buy(b,'onskeskyen',customId,{amount:35})).status,200);
+  assert.equal((await buy(b,'onskeskyen',customId,{amount:36})).status,409);
+  assert.equal((await buy(b,'onskeskyen',randomUUID(),{amount:66})).status,409);
+  const race=await Promise.all([buy(b,'onskeskyen',randomUUID(),{amount:40}),buy(b,'onskeskyen',randomUUID(),{amount:40})]);
+  assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+  assert.equal((await read(b)).rewardPoints,25);
+  const lastId=randomUUID();
+  assert.equal((await buy(b,'onskeskyen',lastId,{amount:25})).status,200);
+  assert.equal((await buy(b,'onskeskyen',lastId,{amount:25})).status,200);
+  const customState=await read(b);assert.equal(customState.rewardPoints,0);assert.equal(customState.spentPoints,100);
+  assert.equal(customState.purchases.find(p=>p.id===customId).price,35);
+  assert.equal(customState.purchases.length,3);
+  assert.equal((await request('/api/shop','PUT',{action:'redeem',purchaseId:customId},a)).status,404);
+  assert.equal((await request('/api/shop','PUT',{action:'redeem',purchaseId:customId},b)).status,200);
+  assert.equal((await request('/api/shop','PUT',{action:'redeem',purchaseId:customId},b)).status,200);
+  assert.equal((await read(b)).rewardPoints,0);
+  assert.equal((await (await request('/api/learning','GET',null,b)).json()).completions.length,100);
  } finally {await f.close();}
 });

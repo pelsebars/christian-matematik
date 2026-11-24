@@ -1,11 +1,11 @@
 import { pointOverview } from './point-overview.js';
-import { shopCatalog, skinIds } from '../shop-catalog.js';
+import { shopCatalog, skinIds, validCustomAmount } from '../shop-catalog.js';
 
 export async function pointBalance(db, userId) {
   const { rows } = await db.query(`SELECT
     ((SELECT COALESCE(SUM(points_awarded),0) FROM learning_completion WHERE user_id=$1) +
      (SELECT COALESCE(SUM(GREATEST(0,points-legacy_points)),0) FROM bank_set_reward WHERE user_id=$1))::double precision AS earned,
-    (SELECT COALESCE(SUM(price),0)::integer FROM shop_purchase WHERE user_id=$1) AS spent`, [userId]);
+    (SELECT COALESCE(SUM(price),0)::double precision FROM shop_purchase WHERE user_id=$1) AS spent`, [userId]);
   return { earnedPoints: rows[0].earned, spentPoints: rows[0].spent, rewardPoints: rows[0].earned - rows[0].spent };
 }
 export async function shopState(db, userId) {
@@ -26,6 +26,8 @@ export async function handleShop(request, pool, userId) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return reply({message:'Ugyldigt køb.'},400);
   const item = shopCatalog.find(item => item.id === body.itemId);
   if (request.method === 'POST' && (!item || !uuid(body.requestId))) return reply({message:'Vælg en gyldig vare.'},400);
+  const purchasePrice = item?.customAmount ? body.amount : item?.price;
+  if (request.method === 'POST' && item.customAmount && !validCustomAmount(purchasePrice)) return reply({message:'Vælg et positivt antal hele point.'},400);
   if (request.method === 'PUT' && !['activate','redeem'].includes(body.action)) return reply({message:'Ugyldig handling.'},400);
   if (body.action === 'activate' && !skinIds.includes(body.skinId)) return reply({message:'Ukendt skin.'},400);
   if (body.action === 'redeem' && !uuid(body.purchaseId)) return reply({message:'Ugyldig voucher.'},400);
@@ -35,15 +37,15 @@ export async function handleShop(request, pool, userId) {
     // Serialize spending per account, even when two devices buy at once.
     await client.query('SELECT id FROM "user" WHERE id=$1 FOR UPDATE', [userId]);
     if (request.method === 'POST') {
-      const prior = await client.query('SELECT item_id FROM shop_purchase WHERE user_id=$1 AND request_id=$2', [userId,body.requestId]);
+      const prior = await client.query('SELECT item_id,price FROM shop_purchase WHERE user_id=$1 AND request_id=$2', [userId,body.requestId]);
       if (prior.rowCount) {
-        if (prior.rows[0].item_id !== item.id) { await client.query('ROLLBACK'); return reply({message:'Købsnummeret er allerede brugt.'},409); }
+        if (prior.rows[0].item_id !== item.id || (item.customAmount && prior.rows[0].price !== purchasePrice)) { await client.query('ROLLBACK'); return reply({message:'Købsnummeret er allerede brugt.'},409); }
       } else {
         const owned = item.kind === 'skin' && (await client.query('SELECT 1 FROM shop_purchase WHERE user_id=$1 AND item_id=$2 AND kind=$3', [userId,item.id,'skin'])).rowCount;
         if (owned) { await client.query('ROLLBACK'); return reply({message:'Du ejer allerede dette skin.'},409); }
         const {rewardPoints} = await pointBalance(client,userId);
-        if (rewardPoints < item.price) { await client.query('ROLLBACK'); return reply({message:'Du har ikke nok point endnu.'},409); }
-        await client.query('INSERT INTO shop_purchase(user_id,request_id,item_id,kind,name,price) VALUES($1,$2,$3,$4,$5,$6)', [userId,body.requestId,item.id,item.kind,item.name,item.price]);
+        if (rewardPoints < purchasePrice) { await client.query('ROLLBACK'); return reply({message:'Du har ikke nok point endnu.'},409); }
+        await client.query('INSERT INTO shop_purchase(user_id,request_id,item_id,kind,name,price) VALUES($1,$2,$3,$4,$5,$6)', [userId,body.requestId,item.id,item.kind,item.name,purchasePrice]);
       }
     } else if (body.action === 'activate') {
       const owned = body.skinId === 'default' || (await client.query('SELECT 1 FROM shop_purchase WHERE user_id=$1 AND item_id=$2 AND kind=$3', [userId,body.skinId,'skin'])).rowCount;

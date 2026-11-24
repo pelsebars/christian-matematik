@@ -1,7 +1,7 @@
 import { renderPointOverview } from './point-overview.js';
 import { formatRewardPoints } from './reward-points.js';
 import { user, preview, rewardPoints, activeSkin, applyShopState, flush } from './account/store.js';
-import { shopCatalog } from './shop-catalog.js';
+import { shopCatalog, validCustomAmount } from './shop-catalog.js';
 import { escapeHTML as esc } from './tasks/math.js';
 
 const root = document.querySelector('#shopView');
@@ -32,7 +32,9 @@ function skinCard(item) {
   const mine = owned(item.id), active = activeSkin === item.id, missing = Math.max(0,item.price-rewardPoints);
   return `<article class="shop-skin-card"><button class="skin-preview-button" type="button" data-preview-skin="${item.id}" aria-label="Forhåndsvis ${item.name}">${miniature(item.id)}<span class="preview-tag">Se skin ↗</span></button><div class="shop-card-copy"><h3>${item.name}</h3><p>${item.description}</p><div class="shop-card-footer">${mine ? '<span class="owned-badge">✓ Ejet</span>' : price(item.price)}<button type="button" class="${mine?'shop-secondary':'shop-primary'}" ${active||busy||(!mine&&missing)?'disabled':''} ${mine?`data-activate="${item.id}"`:`data-buy="${item.id}"`}>${active?'Aktivt':mine?'Aktivér':missing?`Mangler ${formatRewardPoints(missing)} point`:'Køb skin'}</button></div></div></article>`;
 }
+function customLimit() { return Math.min(2147483647, Math.max(0, Math.floor(rewardPoints))); }
 function rewardCard(item) {
+  if (item.customAmount) return `<article class="shop-reward-card"><img src="${esc(item.image)}" alt="${esc(item.imageAlt)}" width="1200" height="800" loading="lazy"><div class="reward-copy"><span class="shop-eyebrow">${esc(item.rewardLabel)}</span><h3>${esc(item.name)}</h3><p>${esc(item.description)}</p><span class="shop-price">${coin}Valgfrit antal point</span><div class="reward-progress"><span>${formatRewardPoints(rewardPoints)} point på kontoen</span><button class="shop-primary" type="button" data-buy="${item.id}" ${busy||customLimit()<1?'disabled':''}>Vælg pointbeløb</button></div><small>Personlig belønning. Aftal indløsningen med Jacob.</small></div></article>`;
   const missing = Math.max(0,item.price-rewardPoints);
   return `<article class="shop-reward-card"><img src="${esc(item.image)}" alt="${esc(item.imageAlt)}" width="1200" height="800" loading="lazy"><div class="reward-copy"><span class="shop-eyebrow">${esc(item.rewardLabel || 'FYSISK BELØNNING')}</span><h3>${item.name}</h3><p>${item.description}</p>${price(item.price)}<div class="reward-progress"><progress value="${Math.min(item.price,rewardPoints)}" max="${item.price}" aria-label="Opsparing til ${esc(item.name)}"></progress><span>${formatRewardPoints(Math.min(rewardPoints,item.price))} / ${formatRewardPoints(item.price)} point</span><button class="shop-primary" type="button" data-buy="${item.id}" ${missing||busy?'disabled':''}>${missing?`Spar ${formatRewardPoints(missing)} point mere`:`Køb ${esc(voucherWord(item))}`}</button></div><small>Personlig belønning. Aftal indløsningen med Jacob.</small></div></article>`;
 }
@@ -63,9 +65,12 @@ function closeDialog() {
   dialog.close(); intent=null;
   const target = opener && root.querySelector(opener); target?.focus();
 }
-function purchaseId(itemId) {
+function purchaseKey(itemId, amount) {
+  return `math-shop-intent:${user.id}:${itemId}${amount === undefined ? '' : `:${amount}`}`;
+}
+function purchaseId(itemId, amount) {
   // Keep an ambiguous purchase retry id across reloads, scoped to this account.
-  const key=`math-shop-intent:${user.id}:${itemId}`;
+  const key=purchaseKey(itemId,amount);
   let id; try {id=sessionStorage.getItem(key);}catch{}
   id ||= crypto.randomUUID();
   try {sessionStorage.setItem(key,id);}catch{}
@@ -75,12 +80,32 @@ function openProduct(itemId, buying=false) {
   const item=state.catalog.find(i=>i.id===itemId);if(!item)return;
   opener = buying?`[data-buy="${itemId}"]`:`[data-preview-skin="${itemId}"]`;
   intent={item,buying,requestId:null};
-  showProduct();dialog.showModal();
+  showProduct();dialog.showModal();dialog.querySelector('#shopVoucherAmount')?.focus();
 }
 function showProduct(error='') {
+  if(intent.item.customAmount){showCustomProduct(error);return;}
   const {item,buying}=intent, mine=owned(item.id), missing=Math.max(0,item.price-rewardPoints);
   dialog.innerHTML=`<button class="dialog-close" data-close type="button" aria-label="Luk">×</button><p class="shop-eyebrow">${buying?'DIT NÆSTE KØB':'FORHÅNDSVISNING'}</p><h2 id="shopDialogTitle">${item.name}</h2>${item.kind==='skin'?miniature(item.id,true):`<img class="dialog-reward-image" src="${esc(item.image)}" alt="${esc(item.imageAlt)}">`}<p>${item.description}</p>${buying?`<p class="purchase-summary"><strong>${formatRewardPoints(item.price)} point</strong> trækkes fra din saldo. Du har <strong>${formatRewardPoints(rewardPoints-item.price)} point</strong> tilbage bagefter.</p>${item.kind==='reward'?`<p class="voucher-explanation">${esc(item.voucherExplanation)}</p>`:''}`:''}<p class="dialog-message" role="status">${esc(error)}</p><div class="dialog-actions"><button class="shop-secondary" data-close type="button">${buying?'Annuller':'Luk'}</button>${buying?`<button class="shop-primary" data-confirm-buy type="button" ${busy?'disabled':''}>${busy?'Køber…':`Køb for ${formatRewardPoints(item.price)} point`}</button>`:mine?`<button class="shop-primary" data-dialog-activate="${item.id}" ${activeSkin===item.id?'disabled':''}>${activeSkin===item.id?'Aktivt':'Aktivér skin'}</button>`:`<button class="shop-primary" data-start-buy type="button" ${missing||preview?'disabled':''}>${missing?`Mangler ${formatRewardPoints(missing)} point`:`Køb for ${formatRewardPoints(item.price)} point`}</button>`}</div>`;
 }
+function showCustomProduct(error='') {
+  const {item}=intent;
+  dialog.innerHTML=`<button class="dialog-close" data-close type="button" aria-label="Luk">×</button><p class="shop-eyebrow">VÆLG DIT POINTBELØB</p><h2 id="shopDialogTitle">${esc(item.name)}</h2><img class="dialog-reward-image" src="${esc(item.image)}" alt="${esc(item.imageAlt)}"><p>${esc(item.description)}</p><label class="voucher-amount-field" for="shopVoucherAmount">Antal point<input id="shopVoucherAmount" type="number" min="1" step="1" required inputmode="numeric" value="${esc(intent.amountDraft||'')}" aria-describedby="voucherAmountHelp voucherAmountError"></label><p id="voucherAmountHelp" class="voucher-explanation"></p><p id="voucherAmountError" class="voucher-amount-error" role="status"></p><p class="purchase-summary" aria-live="polite"></p><p class="voucher-explanation">${esc(item.voucherExplanation)}</p><p class="dialog-message" role="status">${esc(error)}</p><div class="dialog-actions"><button class="shop-secondary" data-close type="button">Annuller</button><button class="shop-primary" data-confirm-buy type="button" disabled>Køb voucher</button></div>`;
+  updateCustomAmount();
+}
+function updateCustomAmount() {
+  const input=dialog.querySelector('#shopVoucherAmount');if(!input)return false;
+  const draft=input.value, amount=Number(draft), limit=customLimit();
+  if(intent.amountDraft!==draft)intent.requestId=null;
+  intent.amountDraft=draft;intent.amount=amount;input.max=String(limit);
+  const valid=validCustomAmount(amount)&&amount<=limit;
+  input.setAttribute('aria-invalid',String(draft!==''&&!valid));
+  dialog.querySelector('#voucherAmountHelp').textContent=limit<1?`Du har ${formatRewardPoints(rewardPoints)} point. Du skal have mindst 1 helt point for at købe en voucher.`:`Du har ${formatRewardPoints(rewardPoints)} point. Vælg mellem 1 og ${formatRewardPoints(limit)} hele point.`;
+  dialog.querySelector('#voucherAmountError').textContent=draft===''||valid?'':!validCustomAmount(amount)?'Vælg et positivt antal hele point.':`Du kan højst bruge ${formatRewardPoints(limit)} point.`;
+  dialog.querySelector('.purchase-summary').innerHTML=valid?`<strong>${formatRewardPoints(amount)} point</strong> trækkes fra din saldo. Du har <strong>${formatRewardPoints(rewardPoints-amount)} point</strong> tilbage bagefter.`:'Vælg det antal point, du vil veksle.';
+  const button=dialog.querySelector('[data-confirm-buy]');button.disabled=busy||!valid;button.textContent=busy?'Køber…':valid?`Køb for ${formatRewardPoints(amount)} point`:'Køb voucher';
+  return valid;
+}
+dialog.addEventListener('input',event=>{if(event.target.id==='shopVoucherAmount')updateCustomAmount();});
 async function activate(skinId) {
   if(busy||preview)return;busy=true;message='';render();++loadVersion;
   try {if(!await flush())throw Error('Gem dine fremskridt, før du skifter skin.');accept(await api({method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'activate',skinId})}));message=`${skinName(skinId)} er nu aktivt.`;if(dialog.open)closeDialog();}
@@ -102,18 +127,20 @@ dialog.addEventListener('click',async event=>{
  if(b.hasAttribute('data-start-buy')){intent.buying=true;showProduct();return;}
  if(b.dataset.dialogActivate)return activate(b.dataset.dialogActivate);
  if(!b.hasAttribute('data-confirm-buy')&&!b.hasAttribute('data-confirm-redeem'))return;
+ if(b.hasAttribute('data-confirm-buy')&&intent.item.customAmount&&!updateCustomAmount())return;
  busy=true;b.disabled=true;++loadVersion;
+ const amountInput=dialog.querySelector('#shopVoucherAmount');if(amountInput)amountInput.disabled=true;
  try {
    if(!await flush())throw Error('Dine seneste svar kunne ikke gemmes. Prøv igen, når forbindelsen er tilbage.');
    const buying=b.hasAttribute('data-confirm-buy');
-   if(buying)intent.requestId ||= purchaseId(intent.item.id);
-   const data=await api({method:buying?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(buying?{itemId:intent.item.id,requestId:intent.requestId}:{action:'redeem',purchaseId:intent.redeem})});
-   if(buying){try{sessionStorage.removeItem(`math-shop-intent:${user.id}:${intent.item.id}`);}catch{} message=intent.item.kind==='skin'?`${intent.item.name} er dit! Aktivér det under Mine køb.`:'Din voucher er klar under Mine køb.';}else message='Voucheren er markeret som brugt.';
+   if(buying)intent.requestId ||= purchaseId(intent.item.id,intent.item.customAmount?intent.amount:undefined);
+   const data=await api({method:buying?'POST':'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(buying?{itemId:intent.item.id,requestId:intent.requestId,...(intent.item.customAmount?{amount:intent.amount}:{})}:{action:'redeem',purchaseId:intent.redeem})});
+   if(buying){try{sessionStorage.removeItem(purchaseKey(intent.item.id,intent.item.customAmount?intent.amount:undefined));}catch{} message=intent.item.kind==='skin'?`${intent.item.name} er dit! Aktivér det under Mine køb.`:'Din voucher er klar under Mine køb.';}else message='Voucheren er markeret som brugt.';
    filter='mine';accept(data);closeDialog();
  }catch(error){dialog.querySelector('.dialog-message').textContent=error.message;b.disabled=false;}
- finally {busy=false;render();if(!dialog.open)root.querySelector('[data-filter=mine]')?.focus();}
+ finally {busy=false;if(amountInput)amountInput.disabled=false;render();if(dialog.open&&intent?.item?.customAmount)updateCustomAmount();if(!dialog.open)root.querySelector('[data-filter=mine]')?.focus();}
 });
-window.addEventListener('account-progress',render);
+window.addEventListener('account-progress',()=>{render();if(dialog.open&&intent?.item?.customAmount)updateCustomAmount();});
 window.addEventListener('mathviewchange',event=>{renderToolbar();if(event.detail.view==='shop'){render();load();}});
 window.addEventListener('focus',()=>{if(!root.hidden&&!busy)load();});
 renderToolbar();if(!root.hidden){render();load();}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#eee7ff"/><stop offset="1" stop-color="#d6cbf6"/></linearGradient><linearGradient id="card" x2="1" y2="1"><stop stop-color="#7655c5"/><stop offset="1" stop-color="#3d2677"/></linearGradient></defs>
+  <rect width="1200" height="800" fill="url(#bg)"/>
+  <circle cx="1040" cy="110" r="220" fill="#fff" opacity=".25"/><circle cx="80" cy="760" r="230" fill="#fff" opacity=".25"/>
+  <rect x="206" y="190" width="800" height="470" rx="40" fill="#46326b" opacity=".15"/>
+  <rect x="180" y="160" width="800" height="470" rx="40" fill="url(#card)"/>
+  <rect x="208" y="188" width="744" height="414" rx="26" fill="none" stroke="#e6d6ff" stroke-opacity=".35" stroke-width="2"/>
+  <path d="M465 394c-53 0-75-65-35-96 5-69 104-88 137-28 50-23 94 7 94 49 65 3 68 75 14 75Z" fill="#fff"/>
+  <g fill="#ffdb82"><path d="m760 266 12 30 32 4-25 21 7 32-26-17-28 17 7-32-25-21 32-4Z"/><path d="m340 253 7 18 19 2-15 13 4 19-15-10-16 10 4-19-15-13 19-2Z"/><circle cx="780" cy="423" r="8"/></g>
+  <text x="270" y="500" fill="#fff" font-family="Arial,sans-serif" font-size="47" font-weight="700">Til din ønskesky</text>
+  <text x="270" y="551" fill="#e4d6ff" font-family="Arial,sans-serif" font-size="26">Vælg selv dit pointbeløb</text>
+</svg>

@@ -143,3 +143,9 @@
 
 .point-vector-status a { color:var(--blue); text-decoration:none; }
 .point-vector-status a:hover { text-decoration:underline; }
+
+.voucher-amount-field { display:block; font-weight:700; margin:18px 0 8px; }
+.voucher-amount-field input { display:block; box-sizing:border-box; width:100%; margin-top:8px; padding:12px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); font:inherit; }
+.voucher-amount-field input:focus { outline:2px solid var(--blue); outline-offset:2px; }
+.voucher-amount-field input[aria-invalid="true"] { border-color:#c0392b; }
+.voucher-amount-error { color:#c0392b; font-size:.85rem; }

@@ -17,7 +17,7 @@ try{
  await page.reload();await page.locator('.personal-overview').waitFor();await shop(page);
  await filter(page,'overview');
  assert.match(await page.locator('.point-summary').textContent(),/400/);
- assert.deepEqual(await page.locator('.point-planned .point-row-heading strong').allTextContents(),['Polære koordinater']);
+ assert.equal(await page.locator('.point-chart a[href="#polarCoordinates"]').count(),1);
  assert.equal(await page.locator('.point-chart a[href="#equations"]').count(),1);
  await page.screenshot({path:'/tmp/math-point-overview-desktop.png',fullPage:true});
  await page.setViewportSize({width:390,height:844});
@@ -61,7 +61,9 @@ try{
  await page.locator('[data-activate=default]').click();await page.waitForFunction(()=>document.documentElement.dataset.skin==='default');
  await page.setViewportSize({width:390,height:844});await filter(page,'all');await page.screenshot({path:'/tmp/math-shop-mobile.png',fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await filter(page,'mine');await page.locator('[data-activate=military]').click();await page.waitForFunction(()=>document.documentElement.dataset.skin==='military');await page.evaluate(()=>window.showMathView('equations'));await page.screenshot({path:'/tmp/math-military-mobile.png',fullPage:false});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ assert.equal(await page.evaluate(async()=>await (await import('/account/store.js')).flush()),true);
  const device=await browser.newContext();const other=await device.newPage();await login(other,'skin_tester');assert.equal(await other.locator('html').getAttribute('data-skin'),'military');assert.equal(await other.locator('#rewardPoints').textContent(),'31');await shop(other);await filter(other,'mine');assert.equal(await other.locator('.shop-voucher.is-used').count(),1);
+ assert.equal(await other.evaluate(async()=>await (await import('/account/store.js')).flush()),true);await device.close();
  const stranger=await browser.newPage();await login(stranger,'other_skin_user',true);assert.equal(await stranger.locator('html').getAttribute('data-skin'),'default');assert.equal(await stranger.locator('#rewardPoints').textContent(),'0');
  await shop(stranger);await filter(stranger,'mine');assert.equal(await stranger.locator('.shop-skin-card').count(),0);assert.equal(await stranger.locator('.shop-voucher').count(),0);
  // A digital reward has its own artwork and persists as a 300-point voucher.
@@ -82,7 +84,7 @@ try{
  assert.match(await phantomVoucher.textContent(),/300 point/);
  assert.equal(await phantomVoucher.locator('[data-redeem]').textContent(),'Brug voucher');
  await phantomVoucher.locator('[data-redeem]').click();await page.locator('[data-confirm-redeem]').click();
- await phantomVoucher.locator('button:disabled').waitFor();assert.equal(await page.locator('#rewardPoints').textContent(),'31');
+ await page.locator('.shop-voucher.is-used').filter({hasText:'DCS: F-4E Phantom II'}).waitFor();assert.equal(await page.locator('#rewardPoints').textContent(),'31');
  // The restaurant reward keeps its playful spelling throughout its lifecycle.
  await f.pool.query(`INSERT INTO learning_completion(user_id,exercise_id,topic,module,label,route) SELECT $1,'wuaucha-qa-'||n::text,'equations','1','Testopgave','equations' FROM generate_series(1,250) n`,[rows[0].id]);
  await page.reload();await page.waitForFunction(()=>document.querySelector('#rewardPoints')?.textContent==='281');await shop(page);await filter(page,'rewards');
@@ -100,8 +102,26 @@ try{
  assert.match(await wuaucha.locator('small').textContent(),/^Wuaucha /);
  assert.equal(await wuaucha.locator('[data-redeem]').textContent(),'Brug wuaucha');
  await wuaucha.locator('[data-redeem]').click();assert.match(await page.locator('.shop-dialog').textContent(),/wuauchaen/);
- await page.locator('[data-confirm-redeem]').click();await wuaucha.locator('button:disabled').waitFor();
+ await page.locator('[data-confirm-redeem]').click();await page.locator('.shop-voucher.is-used').filter({hasText:'Wuaucha til WhiteHorses eller DOSA Bar'}).waitFor();
  assert.equal(await wuaucha.locator('.shop-eyebrow').textContent(),'BRUGT WUAUCHA');
  assert.equal(await page.locator('#rewardPoints').textContent(),'31');
- assert.deepEqual(errors,[]);console.log('Shop browser passed: previews, purchases, four skins, saved math, reload, physical and digital vouchers, restaurant wuaucha, mobile and account isolation.');
+ // A custom voucher validates the amount, shows the remainder and persists it.
+ await filter(page,'rewards');await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-buy="onskeskyen"]').click();
+ const amount=page.getByLabel('Antal point',{exact:true}), confirm=page.locator('[data-confirm-buy]');
+ assert.equal(await confirm.isDisabled(),true);
+ for(const value of ['0','-1','1.5','32']){await amount.fill(value);assert.equal(await confirm.isDisabled(),true);}
+ assert.match(await page.locator('#voucherAmountError').textContent(),/31 point/);
+ await amount.fill('25');assert.equal(await confirm.isDisabled(),false);
+ assert.match(await page.locator('.purchase-summary').textContent(),/6 point/);
+ await page.locator('.shop-dialog').screenshot({path:'/tmp/math-wishlist-dialog-mobile.png'});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await confirm.click();await page.waitForFunction(()=>!document.querySelector('.shop-dialog').open);
+ assert.equal(await page.locator('#rewardPoints').textContent(),'6');
+ await page.setViewportSize({width:1440,height:1100});await page.reload();await shop(page);await filter(page,'mine');
+ const wishlist=page.locator('.shop-voucher').filter({hasText:'Voucher til Ønskeskyen'});
+ assert.equal(await wishlist.count(),1);assert.match(await wishlist.textContent(),/25 point/);
+ await wishlist.locator('[data-redeem]').click();await page.locator('[data-confirm-redeem]').click();
+ await page.locator('.shop-voucher.is-used').filter({hasText:'Voucher til Ønskeskyen'}).waitFor();assert.equal(await page.locator('#rewardPoints').textContent(),'6');
+ assert.deepEqual(errors,[]);console.log('Shop browser passed: skins, balances, saved math, vouchers, custom amounts, mobile and account isolation.');
 }finally{await browser.close();await f.close();}
