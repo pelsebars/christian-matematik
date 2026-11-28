@@ -62,7 +62,15 @@ try {
   assert.match(await root.locator('#wordHistory').textContent(),/3 \/ 50 point/);
   await root.locator(`[data-word-full="${key}"]`).check();
   assert.match(await root.locator('.term-score').textContent(),new RegExp(`^${first.parts[0].points} / 50`));
+  // The estimate uses all points and updates immediately as manual scores change.
+  for (const checkbox of await root.locator('[data-word-full]').all()) await checkbox.check();
+  assert.equal(await root.locator('.task-grade h3').innerText(),'Estimeret karakter: 12');
+  assert.match(await root.locator('.task-grade').innerText(),/egen vurdering/);
+  await root.locator(`[data-word-manual="${key}"]`).selectOption('0');
+  assert.notEqual(await root.locator('.task-grade h3').innerText(),'Estimeret karakter: 12');
+  await root.locator(`[data-word-full="${key}"]`).check();
   await page.reload();await root.locator('.term-score').waitFor();
+  assert.equal(await root.locator('.task-grade h3').innerText(),'Estimeret karakter: 12');
   assert.ok(await root.locator('[data-word-answer]').first().isDisabled());
   await page.setViewportSize({width:390,height:844});
   await page.waitForFunction(()=>document.querySelector('#sidebar').getBoundingClientRect().right<=0);

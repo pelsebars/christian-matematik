@@ -1,3 +1,4 @@
+import { estimatedGradeHTML } from './tasks/estimated-grade.js';
 import { accountStorage, flush, hasConflict } from './account/store.js';
 import { escapeHTML as esc } from './tasks/math.js';
 import { topics } from './tasks/catalog.js';
@@ -54,7 +55,7 @@ function review(task, part) {
 }
 function resultHTML() {
   const totals = wordTotals(state);
-  return `<h2>Dit resultat</h2><p class="term-score">${totals.points} / ${totals.max} point</p><p>Arbejdstid: ${clock(state.elapsed)} · ${totals.manual} delopgaver vurderet manuelt${totals.pending ? ` · ${totals.pending} afventer vurdering` : ''}.</p><p>Sammenlign med facit fra Word-dokumentet og vurder delopgaverne. Point fra automatisk rettelse og manuelle vurderinger tæller på din konto, når de er gemt. En rettelse ændrer kun forskellen i point.</p>`;
+  return `<h2>Dit resultat</h2><p class="term-score">${totals.points} / ${totals.max} point</p>${estimatedGradeHTML({ ...totals, self: totals.manual > 0 })}<p>Arbejdstid: ${clock(state.elapsed)} · ${totals.manual} delopgaver vurderet manuelt${totals.pending ? ` · ${totals.pending} afventer vurdering` : ''}.</p><p>Sammenlign med facit fra Word-dokumentet og vurder delopgaverne. Point fra automatisk rettelse og manuelle vurderinger tæller på din konto, når de er gemt. En rettelse ændrer kun forskellen i point.</p>`;
 }
 function historyHTML() {
   const saved = savedWordSets();
