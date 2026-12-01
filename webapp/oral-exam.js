@@ -1,3 +1,4 @@
+import { renderOralExamThree } from "./oral-exam-three.js";
 import { renderOralExamTwo } from "./oral-exam-two.js";
 const frac = (a, b) => `<span class="oral-frac"><span>${a}</span><span>${b}</span></span>`;
 const eq = s => `<div class="oral-equation">${s}</div>`;
@@ -7,6 +8,7 @@ const step = (title, body) => `<div class="oral-step"><h3>${title}</h3>${body}</
 const say = s => `<p class="oral-say"><strong>Sådan kan du sige det:</strong> “${s}”</p>`;
 const question = (q, a) => `<details><summary>${q}</summary><p>${a}</p></details>`;
 export function renderOralExam() {
+ if (location.hash === "#oralExam/3") return renderOralExamThree();
  if (location.hash === "#oralExam/2") return renderOralExamTwo();
  document.querySelector('#oralExamView').innerHTML = `
  <header class="oral-header"><p class="oral-eyebrow">Mundtlig eksamen · Spørgsmål 1</p><h1>Differentialregning</h1><p class="oral-lead">Fra sekantens hældning til et bevis for produktreglen.</p><p>Fremlæggelse: ca. 10–15 minutter · Derefter samtale og spørgsmål</p></header>
