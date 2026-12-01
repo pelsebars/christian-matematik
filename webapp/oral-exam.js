@@ -1,3 +1,4 @@
+import { renderOralExamTwo } from "./oral-exam-two.js";
 const frac = (a, b) => `<span class="oral-frac"><span>${a}</span><span>${b}</span></span>`;
 const eq = s => `<div class="oral-equation">${s}</div>`;
 const lim = '<span class="oral-limit">lim<small>h → 0</small></span>';
@@ -6,6 +7,7 @@ const step = (title, body) => `<div class="oral-step"><h3>${title}</h3>${body}</
 const say = s => `<p class="oral-say"><strong>Sådan kan du sige det:</strong> “${s}”</p>`;
 const question = (q, a) => `<details><summary>${q}</summary><p>${a}</p></details>`;
 export function renderOralExam() {
+ if (location.hash === "#oralExam/2") return renderOralExamTwo();
  document.querySelector('#oralExamView').innerHTML = `
  <header class="oral-header"><p class="oral-eyebrow">Mundtlig eksamen · Spørgsmål 1</p><h1>Differentialregning</h1><p class="oral-lead">Fra sekantens hældning til et bevis for produktreglen.</p><p>Fremlæggelse: ca. 10–15 minutter · Derefter samtale og spørgsmål</p></header>
  <section class="oral-card oral-source"><h2>Det præcise eksamensspørgsmål</h2><ol><li>Definér differentiabilitet og kontinuitet.</li><li>Bevis at en differentiabel funktion er kontinuert.</li><li>Udled formlen til differentiation af et produkt af to differentiable funktioner (produktreglen).</li></ol></section>
@@ -46,3 +48,7 @@ export function renderOralExam() {
  ${question('7. Du får en ukendt graf. Hvad vil du undersøge?', 'Se efter huller, spring og knæk. Ved et foreslået punkt undersøger du først, om funktionsværdien stemmer med grænseværdien. Dernæst undersøger du, om differenskvotienten har samme endelige grænseværdi fra begge sider. En skitse giver intuition; et egentligt bevis kræver oplysninger om funktionen.')}
  <p class="oral-note"><strong>Øv uden at læse op:</strong> Gennemfør fremlæggelsen med dispositionen som støtte. Tegn figurerne selv, og forklar især, hvorfor hvert trin i de to beviser er gyldigt.</p></section>`;
 }
+
+window.addEventListener("mathviewchange", event => {
+ if (event.detail.view === "oralExam") renderOralExam();
+});
