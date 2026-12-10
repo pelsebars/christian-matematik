@@ -1,3 +1,4 @@
+import { renderOralExamTwelve } from "./oral-exam-twelve.js";
 import { renderOralExamEleven } from "./oral-exam-eleven.js";
 import { renderOralExamTen } from "./oral-exam-ten.js";
 import { renderOralExamNine } from "./oral-exam-nine.js";
@@ -16,6 +17,7 @@ const step = (title, body) => `<div class="oral-step"><h3>${title}</h3>${body}</
 const say = s => `<p class="oral-say"><strong>Sådan kan du sige det:</strong> “${s}”</p>`;
 const question = (q, a) => `<details><summary>${q}</summary><p>${a}</p></details>`;
 export function renderOralExam() {
+ if (location.hash === "#oralExam/12") return renderOralExamTwelve();
  if (location.hash === "#oralExam/11") return renderOralExamEleven();
  if (location.hash === "#oralExam/10") return renderOralExamTen();
  if (location.hash === "#oralExam/9") return renderOralExamNine();
